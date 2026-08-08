@@ -1,0 +1,262 @@
+‎<!DOCTYPE html>
+‎<html lang="en">
+‎<head>
+‎<meta charset="UTF-8">
+‎<meta name="viewport" content="width=device-width, initial-scale=1.0">
+‎<title>Snake bite by izuri</title>
+‎
+‎<style>
+‎body {
+‎  margin: 0;
+‎  background: linear-gradient(135deg,#0f0f0f,#1c1c1c);
+‎  font-family: Arial;
+‎  display: flex;
+‎  flex-direction: column;
+‎  align-items: center;
+‎  color: white;
+‎  touch-action: none;
+‎}
+‎
+‎h1 {
+‎  margin: 10px;
+‎}
+‎
+‎canvas {
+‎  background: #111;
+‎  border-radius: 15px;
+‎  box-shadow: 0 0 20px rgba(255,255,0,0.2);
+‎}
+‎
+‎/* BUTTON */
+‎button {
+‎  padding: 10px 20px;
+‎  border: none;
+‎  border-radius: 20px;
+‎  background: red;
+‎  color: white;
+‎  font-size: 16px;
+‎  margin-top: 10px;
+‎}
+‎
+‎/* OVERLAY */
+‎#overlay {
+‎  position: fixed;
+‎  width: 100%;
+‎  height: 100%;
+‎  background: rgba(0,0,0,0.92);
+‎  top: 0;
+‎  left: 0;
+‎  display: none;
+‎  flex-direction: column;
+‎  justify-content: center;
+‎  align-items: center;
+‎  text-align: center;
+‎}
+‎
+‎#overlay img {
+‎  width: 200px;
+‎  border-radius: 10px;
+‎  margin-bottom: 10px;
+‎}
+‎</style>
+‎</head>
+‎
+‎<body>
+‎
+‎<h1>Snake Bite🐍</h1>
+‎
+‎<canvas id="game" width="400" height="400"></canvas>
+‎
+‎<button onclick="restartGame()">Restart</button>
+‎
+‎<div id="overlay">
+‎  <img src="sad.jpg">
+‎  <h2>💔 Relationship Over</h2>
+‎  <p>🎶Ibinigay mo ang lahat ng oras, pasensya, at buong puso mo pero sa huli, iniwan ka pa rin na tila wala kang halaga🎶</p>
+‎  <button onclick="restartGame()">Restart</button>
+‎</div>
+‎
+‎<audio id="music" loop>
+‎  <source src="sed.mp3">
+‎</audio>
+‎
+‎<script>
+‎const canvas = document.getElementById("game");
+‎const ctx = canvas.getContext("2d");
+‎
+‎const grid = 20;
+‎
+‎let snake, dir, nextDir;
+‎let food, poison;
+‎let speed = 140;
+‎let lastTime = 0;
+‎let running = true;
+‎let musicReady = false;
+‎
+‎/* INIT */
+‎function init() {
+‎  snake = [{x:10,y:10}];
+‎  dir = {x:1,y:0};
+‎  nextDir = {x:1,y:0};
+‎
+‎  food = randomPos();
+‎  poison = randomPos();
+‎
+‎  running = true;
+‎  document.getElementById("overlay").style.display = "none";
+‎
+‎  requestAnimationFrame(loop);
+‎}
+‎
+‎/* RANDOM */
+‎function randomPos() {
+‎  return {
+‎    x: Math.floor(Math.random()*grid),
+‎    y: Math.floor(Math.random()*grid)
+‎  };
+‎}
+‎
+‎/* WRAP */
+‎function wrap(v) {
+‎  if (v < 0) return grid - 1;
+‎  if (v >= grid) return 0;
+‎  return v;
+‎}
+‎
+‎/* MUSIC ENABLE (fix browser block) */
+‎document.addEventListener("touchstart", enableMusic, {once:true});
+‎document.addEventListener("keydown", enableMusic, {once:true});
+‎
+‎function enableMusic() {
+‎  if (musicReady) return;
+‎  const music = document.getElementById("music");
+‎
+‎  music.play().then(()=>{
+‎    music.pause();
+‎    music.currentTime = 0;
+‎    musicReady = true;
+‎  }).catch(()=>{});
+‎}
+‎
+‎/* KEYBOARD CONTROLS */
+‎document.addEventListener("keydown", e => {
+‎  if (e.key === "ArrowUp" && dir.y !== 1) nextDir = {x:0,y:-1};
+‎  if (e.key === "ArrowDown" && dir.y !== -1) nextDir = {x:0,y:1};
+‎  if (e.key === "ArrowLeft" && dir.x !== 1) nextDir = {x:-1,y:0};
+‎  if (e.key === "ArrowRight" && dir.x !== -1) nextDir = {x:1,y:0};
+‎});
+‎
+‎/* MOBILE SWIPE CONTROLS */
+‎let startX, startY;
+‎
+‎document.addEventListener("touchstart", e => {
+‎  startX = e.touches[0].clientX;
+‎  startY = e.touches[0].clientY;
+‎});
+‎
+‎document.addEventListener("touchmove", e => {
+‎  if (!startX || !startY) return;
+‎
+‎  let diffX = e.touches[0].clientX - startX;
+‎  let diffY = e.touches[0].clientY - startY;
+‎
+‎  if (Math.abs(diffX) > Math.abs(diffY)) {
+‎    if (diffX > 0 && dir.x !== -1) nextDir = {x:1,y:0};
+‎    else if (diffX < 0 && dir.x !== 1) nextDir = {x:-1,y:0};
+‎  } else {
+‎    if (diffY > 0 && dir.y !== -1) nextDir = {x:0,y:1};
+‎    else if (diffY < 0 && dir.y !== 1) nextDir = {x:0,y:-1};
+‎  }
+‎
+‎  startX = null;
+‎  startY = null;
+‎});
+‎
+‎/* LOOP */
+‎function loop(time) {
+‎  if (!running) return;
+‎
+‎  if (time - lastTime > speed) {
+‎    update();
+‎    lastTime = time;
+‎  }
+‎
+‎  draw();
+‎  requestAnimationFrame(loop);
+‎}
+‎
+‎/* UPDATE */
+‎function update() {
+‎  dir = nextDir;
+‎
+‎  let head = {
+‎    x: wrap(snake[0].x + dir.x),
+‎    y: wrap(snake[0].y + dir.y)
+‎  };
+‎
+‎  // self collision
+‎  if (snake.some(s => s.x === head.x && s.y === head.y)) {
+‎    return gameOver();
+‎  }
+‎
+‎  // poison
+‎  if (head.x === poison.x && head.y === poison.y) {
+‎    return gameOver();
+‎  }
+‎
+‎  // food
+‎  if (head.x === food.x && head.y === food.y) {
+‎    food = randomPos();
+‎  } else {
+‎    snake.pop();
+‎  }
+‎
+‎  snake.unshift(head);
+‎}
+‎
+‎/* DRAW */
+‎function draw() {
+‎  ctx.fillStyle = "#111";
+‎  ctx.fillRect(0,0,400,400);
+‎
+‎  // snake (yellow)
+‎  snake.forEach((s,i)=>{
+‎    ctx.fillStyle = i===0 ? "#fff176" : "#ffeb3b";
+‎    ctx.fillRect(s.x*20,s.y*20,18,18);
+‎  });
+‎
+‎  // ALL RED APPLES
+‎  ctx.fillStyle = "red";
+‎  ctx.fillRect(food.x*20,food.y*20,18,18);
+‎  ctx.fillRect(poison.x*20,poison.y*20,18,18);
+‎}
+‎
+‎/* GAME OVER */
+‎function gameOver() {
+‎  running = false;
+‎  document.getElementById("overlay").style.display = "flex";
+‎
+‎  const music = document.getElementById("music");
+‎
+‎  if (musicReady) {
+‎    music.currentTime = 0;
+‎    music.play().catch(()=>{});
+‎  }
+‎}
+‎
+‎/* RESTART */
+‎function restartGame() {
+‎  const music = document.getElementById("music");
+‎  music.pause();
+‎  music.currentTime = 0;
+‎
+‎  init();
+‎}
+‎
+‎/* START */
+‎init();
+‎</script>
+‎
+‎</body>
+‎</html>
+‎
